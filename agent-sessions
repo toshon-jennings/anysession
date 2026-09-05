@@ -45,7 +45,7 @@ def ansi(code, text):
 
 def badge(tool):
     color, glyph = TOOL_STYLE.get(tool, ("37", "●"))
-    label = f"{glyph} {tool}".ljust(16)
+    label = f"{glyph} {tool}".ljust(20)
     return ansi(color, label)
 
 
@@ -440,7 +440,7 @@ def format_row(entry):
     row = "\t".join([
         badge(entry["tool"]),
         ansi(DIM, time_ago(entry.get("ts")).ljust(9)),
-        squash(entry.get("title")),
+        squash(entry.get("title")).ljust(72),
         ansi(DIM, shorten(entry.get("cwd")) or "-"),
         encode(entry),
     ])
