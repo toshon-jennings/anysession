@@ -46,7 +46,7 @@ This installs both command names — `anysession` and the legacy alias
 Run from a source checkout instead, if you prefer:
 
 ```bash
-git clone https://github.com/toshon-jennings/agent-sessions
+git clone https://github.com/toshon-jennings/anysession
 python3 -m anysession   # from inside the checkout
 ```
 

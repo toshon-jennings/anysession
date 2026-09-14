@@ -36,9 +36,9 @@ dependencies = []
 fzf = ["pyfzf"]
 
 [project.urls]
-Homepage = "https://github.com/toshon-jennings/agent-sessions"
-Repository = "https://github.com/toshon-jennings/agent-sessions"
-Issues = "https://github.com/toshon-jennings/agent-sessions/issues"
+Homepage = "https://github.com/toshon-jennings/anysession"
+Repository = "https://github.com/toshon-jennings/anysession"
+Issues = "https://github.com/toshon-jennings/anysession/issues"
 
 [project.scripts]
 anysession = "anysession.__main__:main"
