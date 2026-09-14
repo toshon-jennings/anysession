@@ -1,12 +1,13 @@
-# agent-sessions
+# anysession
 
-A cross-tool session browser for AI coding agent CLIs. One `fzf` picker over
-every resumable session on your machine — searchable by title, path, *and*
-full conversation content — with the right resume command run for you.
+**anysession** (formerly `agent-sessions`) — a cross-tool session browser for
+AI coding agent CLIs. One `fzf` picker over every resumable session on your
+machine — searchable by title, path, *and* full conversation content — with
+the right resume command run for you.
 
-No daemon, no background process. It's a single Python script (stdlib +
-`sqlite3` only) that scans each tool's own on-disk session store, shows you
-an `fzf` picker, and `exec`s the right resume command when you pick one.
+No daemon, no background process. Pure Python stdlib (including `sqlite3`)
+that scans each tool's own on-disk session store, shows you an `fzf` picker,
+and `exec`s the right resume command when you pick one.
 
 ## Supported tools
 
@@ -29,30 +30,45 @@ mechanism found for either. PRs welcome once one exists.
 
 ## Install
 
-Requires Python 3.8+ and [`fzf`](https://github.com/junegunn/fzf).
+Requires Python 3.10+ and [`fzf`](https://github.com/junegunn/fzf).
 
 ```bash
-# fzf
-brew install fzf                 # macOS
-# or grab a static binary release for Linux: https://github.com/junegunn/fzf/releases
+pip install anysession
 
-git clone <this repo> ~/Projects/agent-sessions
-ln -sf ~/Projects/agent-sessions/agent-sessions ~/.local/bin/agent-sessions
-chmod +x ~/Projects/agent-sessions/agent-sessions
+# fzf, if you don't have it:
+brew install fzf                 # macOS
+# or a static binary for Linux: https://github.com/junegunn/fzf/releases
 ```
 
-Make sure `~/.local/bin` is on your `PATH`.
+This installs both command names — `anysession` and the legacy alias
+`agent-sessions` — so existing muscle memory and scripts keep working.
+
+Run from a source checkout instead, if you prefer:
+
+```bash
+git clone https://github.com/toshon-jennings/agent-sessions
+python3 -m anysession   # from inside the checkout
+```
 
 ## Use
 
 ```bash
-agent-sessions
+anysession
 ```
 
 Type to search — it matches against titles, working directories, *and* the
 full text of every conversation, not just what's shown in the list. The
 preview pane below shows the matched excerpt in context. Enter resumes the
 selected session in its original directory; Esc cancels.
+
+## Safety
+
+Every resume goes through an allow-list (`RESUME_POLICY` in
+`__main__.py`): the tool name must be one of the six known CLIs, the argv
+shape is pinned to exactly `[tool, flag, id]`, the session ID must match a
+strict character pattern, and the executable is resolved with `shutil.which`
+before `execvp`. A tampered or hand-crafted cache cannot smuggle extra
+arguments or an unexpected program onto the exec line.
 
 ## How it works
 

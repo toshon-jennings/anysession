@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anysession"
+version = "1.0.0"
+description = "One fzf picker over every resumable AI coding agent session — Claude Code, Codex, OpenCode, Hermes, Command Code, Antigravity"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Toshon Jennings" },
+]
+keywords = ["ai", "agents", "claude", "codex", "opencode", "fzf", "tui", "sessions", "terminal"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+# Optional runtime dependency on the fzf binary, surfaced via `pip install anysession[fzf]`.
+[project.optional-dependencies]
+fzf = ["pyfzf"]
+
+[project.urls]
+Homepage = "https://github.com/toshon-jennings/agent-sessions"
+Repository = "https://github.com/toshon-jennings/agent-sessions"
+Issues = "https://github.com/toshon-jennings/agent-sessions/issues"
+
+[project.scripts]
+anysession = "anysession.__main__:main"
+agent-sessions = "anysession.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/anysession"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+    "/src",
+    "/tests",
+]
