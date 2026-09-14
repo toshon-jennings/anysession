@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "anysession"
-version = "1.0.0"
+version = "1.0.1"
 description = "One fzf picker over every resumable AI coding agent session — Claude Code, Codex, OpenCode, Hermes, Command Code, Antigravity"
 readme = "README.md"
 license = "MIT"
@@ -30,10 +30,6 @@ classifiers = [
     "Topic :: Utilities",
 ]
 dependencies = []
-
-# Optional runtime dependency on the fzf binary, surfaced via `pip install anysession[fzf]`.
-[project.optional-dependencies]
-fzf = ["pyfzf"]
 
 [project.urls]
 Homepage = "https://github.com/toshon-jennings/anysession"
