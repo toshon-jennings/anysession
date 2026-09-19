@@ -13,6 +13,17 @@ sys.path.insert(0, str(SRC))
 import anysession.__main__ as am  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def isolated_cache(tmp_path, monkeypatch):
+    """Keep the suite out of the real ~/.cache/agent-sessions/index.json.
+
+    write_cache() is called all over these tests; without this the fixtures
+    below land in the user's live picker cache.
+    """
+    monkeypatch.setattr(am, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(am, "CACHE_FILE", tmp_path / "index.json")
+
+
 def _entry(**over):
     base = {
         "tool": "claude",
@@ -96,3 +107,39 @@ def test_version_flag(capsys):
     am.main()
     out = capsys.readouterr().out
     assert "anysession" in out
+
+
+# ---- provider isolation ---------------------------------------------------
+
+def test_resolve_tool_canonical_and_aliases():
+    assert am.resolve_tool("claude") == "claude"
+    assert am.resolve_tool("@Codex") == "codex"
+    assert am.resolve_tool("commandcode") == "cmd"
+    assert am.resolve_tool("agy") == "antigravity"
+    assert am.resolve_tool("nope") is None
+
+
+def test_split_query_separates_tools_from_words():
+    assert am.split_query("@claude flaky test") == (["claude"], ["flaky", "test"])
+    assert am.split_query("@claude @codex") == (["claude", "codex"], [])
+    # an unknown @token degrades to a search word rather than matching nothing
+    assert am.split_query("@nope x") == ([], ["nope", "x"])
+
+
+def test_filter_isolates_provider():
+    am.write_cache([_entry(), _entry(tool="codex", id="c9", title="flaky elsewhere")])
+    assert [e["id"] for e in am.filter_entries("@claude")] == ["abc123"]
+    assert [e["id"] for e in am.filter_entries("@codex")] == ["c9"]
+    assert len(am.filter_entries("@claude @codex")) == 2
+    # a provider token combines with free text
+    assert [e["id"] for e in am.filter_entries("@codex flaky")] == ["c9"]
+    assert am.filter_entries("@claude elsewhere") == []
+
+
+def test_cycle_tool_rings_through_present_providers_only():
+    am.write_cache([_entry(), _entry(tool="codex", id="c9")])
+    assert am.cycle_tool("") == "@claude"
+    assert am.cycle_tool("@claude") == "@codex"
+    assert am.cycle_tool("@codex") == ""          # back to all
+    # free text survives the rotation
+    assert am.cycle_tool("@claude flaky") == "@codex flaky"

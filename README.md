@@ -9,6 +9,22 @@ No daemon, no background process. Pure Python stdlib (including `sqlite3`)
 that scans each tool's own on-disk session store, shows you an `fzf` picker,
 and `exec`s the right resume command when you pick one.
 
+## What this isn't
+
+- **Not a session recorder.** anysession never writes to any tool's data. Every launch
+  does a fresh read-only scan of each tool's own store (SQLite opened `mode=ro`) and
+  caches an index for fast search. If a CLI didn't save a session, there is nothing here
+  to find.
+- **Not a migration tool.** It resumes a session in the CLI that created it, by exec'ing
+  that tool's own resume command. It will not move a Claude Code thread into Codex, and
+  it does not convert transcripts between formats.
+- **Not a daemon.** No background process, no watcher, no index kept warm between runs.
+  You pay a full rescan on every launch; that's the trade for never holding stale state.
+- **Not useful for tools you don't have.** A CLI you haven't installed simply won't
+  appear. Antigravity desktop sessions are listed but can't be resumed — no CLI resume
+  path exists for them yet. OpenClaw and Freebuff aren't wired up at all, because
+  neither exposes a resumable session ID.
+
 ## Supported tools
 
 | Tool | Source read | Resume command |
@@ -56,10 +72,28 @@ python3 -m anysession   # from inside the checkout
 anysession
 ```
 
+```bash
+anysession claude        # open isolated to one provider
+anysession codex opencode
+```
+
 Type to search — it matches against titles, working directories, *and* the
 full text of every conversation, not just what's shown in the list. The
 preview pane below shows the matched excerpt in context. Enter resumes the
 selected session in its original directory; Esc cancels.
+
+### Isolating one provider
+
+**`ctrl-t`** cycles the picker through one provider at a time — all → Claude
+Code → Codex → … → all — skipping any provider you have no sessions for. It
+works by putting an `@provider` token in the search box, so you can also type
+it yourself, mix it with a search (`@codex flaky test`), union two providers
+(`@claude @codex`), or just delete it to go back to everything. Passing a
+provider on the command line seeds the same token.
+
+Accepted names: `claude`, `codex`, `opencode`, `hermes`, `cmd`, `antigravity`,
+`antigravity-gui` — plus the obvious aliases (`claude-code`, `commandcode`,
+`agy`).
 
 ## Safety
 

@@ -26,6 +26,19 @@ CACHE_DIR = HOME / ".cache/agent-sessions"
 CACHE_FILE = CACHE_DIR / "index.json"
 CONTENT_CHARS = 6000
 
+USAGE = """usage: anysession [provider ...]
+
+Open the session picker. With one or more provider names, open it isolated to
+those providers — the same thing ctrl-t cycles through inside the picker, and
+the same thing an `@provider` token does in the search box.
+
+  anysession                 every provider
+  anysession claude          Claude Code sessions only
+  anysession codex opencode  those two
+
+providers: claude, codex, opencode, hermes, cmd, antigravity, antigravity-gui
+"""
+
 # Exec allow-list: the only programs anysession will ever exec, mapped to the
 # exact flag they must be followed by and a strict pattern the session ID must
 # match. resume_argv built anywhere else in this file must stay consistent
@@ -49,6 +62,18 @@ TOOL_STYLE = {
     "antigravity":     ("38;5;213", "▲"),
     "antigravity-gui": ("38;5;244", "▲"),
 }
+# Provider isolation. TOOL_ORDER is the cycle order of the ctrl-t hotkey and
+# the canonical name accepted as `anysession <provider>` or an `@provider`
+# search token; TOOL_ALIASES maps the other names people actually type.
+TOOL_ORDER = ["claude", "codex", "opencode", "hermes", "cmd",
+              "antigravity", "antigravity-gui"]
+TOOL_ALIASES = {
+    "claude-code": "claude", "cc": "claude",
+    "commandcode": "cmd", "command-code": "cmd",
+    "agy": "antigravity", "antigravity-cli": "antigravity",
+    "antigravity-desktop": "antigravity-gui", "antigravity-app": "antigravity-gui",
+}
+
 DIM = "38;5;245"
 BOLD_ACCENT = "1;38;5;153"
 MATCH_HL = "1;38;5;203"
@@ -468,6 +493,48 @@ def render_rows(entries):
 
 # ---- search ---------------------------------------------------------------
 
+def resolve_tool(name):
+    """Canonical tool key for a user-typed provider name, or None if unknown."""
+    name = (name or "").strip().lower().lstrip("@")
+    name = TOOL_ALIASES.get(name, name)
+    return name if name in TOOL_ORDER else None
+
+
+def split_query(query):
+    """Split a raw query into (tools, words).
+
+    An `@provider` token isolates that provider instead of searching for text;
+    several of them union. An `@token` naming no known provider is treated as
+    an ordinary search word so a typo degrades to a search, not to zero rows.
+    """
+    tools, words = [], []
+    for token in (query or "").lower().split():
+        if token.startswith("@"):
+            tool = resolve_tool(token)
+            if tool:
+                if tool not in tools:
+                    tools.append(tool)
+                continue
+            token = token.lstrip("@")
+        if token:
+            words.append(token)
+    return tools, words
+
+
+def cycle_tool(query, step=1):
+    """Rotate the `@provider` token in a query: all → first → … → last → all.
+
+    Only providers that actually have sessions in the cache join the ring, so
+    the hotkey never stops on an empty list. Free-text words are preserved.
+    """
+    present = {e.get("tool") for e in load_cache()}
+    ring = [None] + [t for t in TOOL_ORDER if t in present]
+    tools, words = split_query(query)
+    current = tools[0] if tools and tools[0] in ring else None
+    nxt = ring[(ring.index(current) + step) % len(ring)]
+    return " ".join(([f"@{nxt}"] if nxt else []) + words)
+
+
 def score_entry(entry, words):
     haystack = " ".join([
         entry.get("title") or "", entry.get("cwd") or "",
@@ -484,11 +551,12 @@ def score_entry(entry, words):
 
 def filter_entries(query):
     entries = load_cache()
-    query = query.strip()
-    if not query:
+    tools, words = split_query(query)
+    if tools:
+        entries = [e for e in entries if e.get("tool") in tools]
+    if not words:
         entries.sort(key=lambda e: e.get("ts") or 0, reverse=True)
         return entries
-    words = [w for w in query.lower().split() if w]
     scored = []
     for e in entries:
         s = score_entry(e, words)
@@ -536,7 +604,7 @@ def show(blob, query=""):
     key = f"{data['tool']}:{data['id']}"
     cache = load_cache()
     entry = next((e for e in cache if e.get("key") == key), None)
-    words = [w for w in query.lower().split() if w]
+    _, words = split_query(query)
     if entry and entry.get("content"):
         excerpt = excerpt_around(entry["content"], words) if words else entry["content"][:480]
         if excerpt:
@@ -558,6 +626,14 @@ def main():
         print(render_rows(filter_entries(query)))
         return
 
+    if len(sys.argv) >= 2 and sys.argv[1] == "--cycle-tool":
+        print(cycle_tool(sys.argv[2] if len(sys.argv) > 2 else ""))
+        return
+
+    if len(sys.argv) >= 2 and sys.argv[1] in ("--help", "-h", "help"):
+        print(USAGE)
+        return
+
     if len(sys.argv) >= 2 and sys.argv[1] == "--version":
         try:
             from importlib.metadata import version
@@ -566,11 +642,27 @@ def main():
             print("anysession (installed from source; no dist metadata)")
         return
 
+    query = ""
+    for arg in sys.argv[1:]:
+        tool = resolve_tool(arg)
+        if not tool:
+            print(f"unknown provider: {arg!r}\n"
+                  f"known providers: {', '.join(TOOL_ORDER)}", file=sys.stderr)
+            sys.exit(2)
+        query += f"@{tool} "
+    query = query.strip()
+
     entries = collect_all()
     if not entries:
         print("No sessions found from any known agent.", file=sys.stderr)
         return
     write_cache(entries)
+
+    if query:
+        entries = filter_entries(query)
+        if not entries:
+            print(f"No sessions found for {query}.", file=sys.stderr)
+            return
 
     fzf = shutil.which("fzf")
     if not fzf:
@@ -592,6 +684,8 @@ def main():
             fzf, "--ansi", "--disabled",
             "--delimiter", "\t", "--with-nth", "1,2,3,4",
             "--bind", f"change:reload({self_cmd} --filter {{q}})",
+            "--bind", f"ctrl-t:transform-query({self_cmd} --cycle-tool {{q}})",
+            "--query", query,
             "--preview", f"{self_cmd} --show {{5}} {{q}}",
             "--preview-window", "down,40%,border-rounded,wrap",
             "--border", "rounded",
@@ -603,7 +697,7 @@ def main():
             "--prompt", "search » ",
             "--pointer", "▶",
             "--marker", "✓",
-            "--header", "type to search titles, paths & full conversation content · enter resume · esc cancel",
+            "--header", "type to search titles, paths & full content · ctrl-t isolate provider · enter resume · esc cancel",
             "--layout=reverse",
         ],
         input=render_rows(entries), capture_output=True, text=True,
